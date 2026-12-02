@@ -8,9 +8,8 @@ import os # not technically required
 import json # saving/retrieving list of links to/from disk
 from time import sleep
 import savepagenow # page archival
-from traceback import print_exception
-
-from savepagenow.exceptions import UnknownError # debugging
+from traceback import print_exception # debugging
+import savepagenow.exceptions as sex # exception handling
 
 oldfile = os.path.expanduser(oldfile)
 pendingfile = os.path.expanduser(pendingfile)
@@ -39,32 +38,48 @@ existinglinks = readjson(pendingfile)
 # converting to sets now instead of starting with them as JSON doesn't support sets
 # get new links and add links that had previously failed to archive for any reason
 newlinks = set(incominglinks).difference(set(oldlinks)) | set(existinglinks)
+totalcount = len(newlinks)
+count = 1 # cosmetic count
 if newlinks:
-    print(f'Number of agendas to be archived: {len(newlinks)}')
+    print(f'Number of agendas to be archived: {totalcount}')
 else:
     print('No agendas need to be archived.')
 
 # archive links, writing down any failed ones for next time
 erroredlinks = []
-count = 1 # cosmetic count
+error_counter = 0 # could be expanded in the future to handle other exceptions
 for link in newlinks:
-    # could cache the newlinks length here but I don't need to
-    print(f'Archiving {link} ({count}/{len(newlinks)})')
-    try:
-        savepagenow.capture_or_cache(link, user_agent=useragent)
-        # archive.org limits anonymous requests to 3 captures / minute.
-        # For now, I don't know how savepagenow handles HTTP 429, (or any of the other codes)
-        # so I'm only doing 1 capture per minute (I don't need fast speeds)
-        sleep(60)
-    # lazy catch-all for now
-    except Exception as exc: # seen exceptions: UnknownError
-        erroredlinks.append(link)
-        # TODO: in the future, notify user a different way when running headless
-        print(f'Archival failed! Exception raised was:')
-        print_exception(exc)
-    count += 1
+    print(f'Archiving {link} ({count}/{totalcount})')
+    while True: # essentially a GOTO for running this again if TooManyRequests occurred
+        try:
+            savepagenow.capture_or_cache(link, user_agent=useragent)
+
+        except sex.TooManyRequests:
+            error_counter += 1
+            print('TooManyRequests exception occurred, waiting and trying again.')
+            sleep(30)
+            if error_counter >= 5:
+                raise # will be re-caught by below code
+            else:
+                continue
+
+        # lazy catch-all for now
+        except Exception as exc: # seen exceptions: UnknownError
+            erroredlinks.append(link)
+            # TODO: in the future, notify user a different way when running headless
+            print(f'Archival failed! Exception raised was:')
+            print_exception(exc)
+        count += 1
+
+        # archive.org limits anonymous requests to 3 captures / minute
+        # if we're not at the end, rate limit
+        if count != totalcount:
+            sleep(21)
+        break
 
 # write to file to try again later
+# this does not discriminate by age, this file will have to be emptied
+# from time to time until I code something to do it automatically
 writejson(pendingfile, erroredlinks)
 
 # overwrite old links last in case of any uncaught exceptions

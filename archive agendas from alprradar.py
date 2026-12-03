@@ -1,7 +1,8 @@
 oldfile = '~/Code/old links.json'
 pendingfile = '~/Code/pending links.json'
 rsslink = 'https://alprradar.com/calendar/feed/'
-useragent = "moosetwin's ALPR agenda archiver at https://codeberg.org/moosetwin/ALPR-Radar-Agenda-archiver"
+useragent = "ALPR-Radar-Agenda-archiver/3.0"
+auth = True
 
 import feedparser # rss
 import os # not technically required
@@ -52,12 +53,15 @@ for link in newlinks:
     print(f'Archiving {link} ({count}/{totalcount})')
     while True: # essentially a GOTO for running this again if TooManyRequests occurred
         try:
-            savepagenow.capture_or_cache(link, user_agent=useragent)
+            if auth:
+                savepagenow.capture_or_cache(link, user_agent=useragent, authenticate=True)
+            else:
+                savepagenow.capture_or_cache(link, user_agent=useragent)
 
         except sex.TooManyRequests:
             error_counter += 1
             print('TooManyRequests exception occurred, waiting and trying again.')
-            sleep(30)
+            sleep(60)
             if error_counter >= 5:
                 raise # will be re-caught by below code
             else:
@@ -74,7 +78,7 @@ for link in newlinks:
         # archive.org limits anonymous requests to 3 captures / minute
         # if we're not at the end, rate limit
         if count != totalcount:
-            sleep(21)
+            sleep(30)
         break
 
 # write to file to try again later

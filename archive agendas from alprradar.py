@@ -1,7 +1,7 @@
 oldfile = '~/Code/old links.json'
 pendingfile = '~/Code/pending links.json'
 rsslink = 'https://alprradar.com/calendar/feed/'
-useragent = "ALPR-Radar-Agenda-archiver/3.0"
+useragent = "ALPR-Radar-Agenda-archiver/3.1"
 auth = True
 
 import feedparser # rss
@@ -20,7 +20,7 @@ def readjson(filepath):
     try:
         with open(filepath, mode='r') as file:
             return json.load(file)
-    except FileNotFoundError:
+    except FileNotFoundError, json.JSONDecodeError: # empty file
         return list()
 
 def writejson(filepath, listobj):

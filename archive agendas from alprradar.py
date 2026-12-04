@@ -1,7 +1,7 @@
 oldfile = '~/Code/old links.json'
 pendingfile = '~/Code/pending links.json'
 rsslink = 'https://alprradar.com/calendar/feed/'
-useragent = "ALPR-Radar-Agenda-archiver/3.1"
+useragent = "ALPR-Radar-Agenda-archiver/3.2"
 auth = True
 
 import feedparser # rss
@@ -20,7 +20,7 @@ def readjson(filepath):
     try:
         with open(filepath, mode='r') as file:
             return json.load(file)
-    except FileNotFoundError, json.JSONDecodeError: # empty file
+    except (FileNotFoundError, json.JSONDecodeError): # empty file
         return list()
 
 def writejson(filepath, listobj):
@@ -73,8 +73,8 @@ for link in newlinks:
             # TODO: in the future, notify user a different way when running headless
             print(f'Archival failed! Exception raised was:')
             print_exception(exc)
-        count += 1
 
+        count += 1
         # archive.org limits anonymous requests to 3 captures / minute
         # if we're not at the end, rate limit
         if count != totalcount:

@@ -1,4 +1,4 @@
-# ALPR Radar Agenda archiver
+# Agenda Archiver
 
 This is currently something I (an inexperienced programmer) am writing for my own computer, if you want to deploy this elsewhere you should review the code first! -moosetwin
 

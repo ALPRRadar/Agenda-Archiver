@@ -1,16 +1,15 @@
 oldfile = '~/Code/old links.json'
 pendingfile = '~/Code/pending links.json'
 rsslink = 'https://alprradar.com/calendar/feed/'
-useragent = "ALPR-Radar-Agenda-archiver/4.2"
+useragent = "ALPR-Radar-Agenda-archiver/4.3"
 auth = True
-rate = 30 # how long to wait between archive requests, in seconds
+rate = 60 # how long to wait between archive requests, in seconds
 
 import feedparser # rss
 import os # not technically required
 import json # saving/retrieving list of links to/from disk
 from time import sleep
 import savepagenow # page archival
-from traceback import print_exception # debugging
 import savepagenow.exceptions as sex # exception handling
 
 oldfile = os.path.expanduser(oldfile)
@@ -58,21 +57,22 @@ for link in newlinks:
             else:
                 savepagenow.capture_or_cache(link, user_agent=useragent)
 
-        except sex.TooManyRequests:
-            error_counter += 1
-            print('TooManyRequests exception occurred, waiting and trying again.')
-            sleep(60)
-            if error_counter >= 5:
-                raise # will be re-caught by below code
-            else:
-                continue
+        # TODO: implement exponential backoff for TooManyRequests, bad code dummied out until them
+        #except sex.TooManyRequests:
+        #    error_counter += 1
+        #    print('TooManyRequests exception occurred, waiting and trying again.')
+        #    sleep(60)
+        #    if error_counter >= 5:
+        #        raise # will be re-caught by below code
+        #    else:
+        #        continue
 
-        # lazy catch-all for now
-        except Exception as exc: # seen caught exceptions: UnknownError
+        # is this caused by archive.org getting blocked from accessing the agenda?
+        # it happens consistently on specific links.
+        except sex.UnknownError:
             erroredlinks.append(link)
             # TODO: in the future, notify user a different way when running headless
-            print(f'Archival failed! Exception raised was:')
-            print_exception(exc)
+            print(f'Archival failed! Archive.org returned HTTP 520 (UnknownError)')
 
         count += 1
         # archive.org limits anonymous requests to 3 captures / minute

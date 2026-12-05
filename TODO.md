@@ -1,3 +1,4 @@
+* Merge the two json files into one
 * Switch over to getting links from civic-scraper rather than RSS
 * Make more portable using functions
 * Save output to logfile for headless operation 

@@ -1,8 +1,9 @@
 oldfile = '~/Code/old links.json'
 pendingfile = '~/Code/pending links.json'
 rsslink = 'https://alprradar.com/calendar/feed/'
-useragent = "ALPR-Radar-Agenda-archiver/3.2"
+useragent = "ALPR-Radar-Agenda-archiver/4.2"
 auth = True
+rate = 30 # how long to wait between archive requests, in seconds
 
 import feedparser # rss
 import os # not technically required
@@ -33,7 +34,6 @@ for entry in rss.entries:
     incominglinks.append(entry.link)
 
 oldlinks = readjson(oldfile)
-
 existinglinks = readjson(pendingfile)
 
 # converting to sets now instead of starting with them as JSON doesn't support sets
@@ -68,7 +68,7 @@ for link in newlinks:
                 continue
 
         # lazy catch-all for now
-        except Exception as exc: # seen exceptions: UnknownError
+        except Exception as exc: # seen caught exceptions: UnknownError
             erroredlinks.append(link)
             # TODO: in the future, notify user a different way when running headless
             print(f'Archival failed! Exception raised was:')
@@ -78,13 +78,16 @@ for link in newlinks:
         # archive.org limits anonymous requests to 3 captures / minute
         # if we're not at the end, rate limit
         if count != totalcount:
-            sleep(30)
+            print(f'Waiting {rate} seconds before sending next archive request.')
+            sleep(rate)
         break
 
 # write to file to try again later
-# this does not discriminate by age, this file will have to be emptied
-# from time to time until I code something to do it automatically
+# this does not discriminate by age, this file will have to be emptied-
+# -from time to time until I code something to do it automatically
 writejson(pendingfile, erroredlinks)
 
 # overwrite old links last in case of any uncaught exceptions
+# note that this includes all links, including errored ones
+# this also happens to remove any stale links not present in the RSS feed
 writejson(oldfile, incominglinks)

@@ -10,7 +10,7 @@ import os # not technically required
 import json # saving/retrieving list of links to/from disk
 from time import sleep
 import savepagenow # page archival
-import savepagenow.exceptions as sex # exception handling
+import savepagenow.exceptions # exception handling
 
 oldfile = os.path.expanduser(oldfile)
 pendingfile = os.path.expanduser(pendingfile)
@@ -58,7 +58,7 @@ for link in newlinks:
                 savepagenow.capture_or_cache(link, user_agent=useragent)
 
         # TODO: implement exponential backoff for TooManyRequests, bad code dummied out until them
-        #except sex.TooManyRequests:
+        #except savepagenow.exceptions.TooManyRequests:
         #    error_counter += 1
         #    print('TooManyRequests exception occurred, waiting and trying again.')
         #    sleep(60)
@@ -69,7 +69,7 @@ for link in newlinks:
 
         # is this caused by archive.org getting blocked from accessing the agenda?
         # it happens consistently on specific links.
-        except sex.UnknownError:
+        except savepagenow.exceptions.UnknownError:
             erroredlinks.append(link)
             # TODO: in the future, notify user a different way when running headless
             print(f'Archival failed! Archive.org returned HTTP 520 (UnknownError)')
@@ -83,8 +83,8 @@ for link in newlinks:
         break
 
 # write to file to try again later
-# this does not discriminate by age, this file will have to be emptied-
-# -from time to time until I code something to do it automatically
+# this does not discriminate by age, this file will have to be emptied of-
+# -unarchivable links from time to time until I code something to do it automatically
 writejson(pendingfile, erroredlinks)
 
 # overwrite old links last in case of any uncaught exceptions

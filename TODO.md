@@ -1,5 +1,3 @@
-* Merge the two json files into one
-* Implement exponential backoff for errored links and TooManyRequests
 * Switch over to getting links from civic-scraper rather than RSS
 * * Split script into separate link collector and archiver scripts,
 * * Set up cron to run link collector frequently but run archiver according to exponential backoff

@@ -1,10 +1,11 @@
 oldfile = '/srv/Code/old links.json'
-errorfile = '/srv/Code/pending links.json'
+errorfile = '/srv/Code/errored links.json'
 rsslink = 'https://alprradar.com/calendar/feed/'
-useragent = "ALPR-Radar-Agenda-archiver/5.0"
+useragent = "ALPR-Radar-Agenda-archiver/7.0" # version numbering scheme may be changed in the future, it's very arbitrary
 auth = True # credentials can be supplied via environment variables, see savepagenow documentation for more info
-rate = 60 # how long to wait between archive requests, in seconds
-max_backoff = 600 # maximum time sleeping in seconds before giving up
+archiverate = 60 # how long to wait between archive requests, in seconds
+max_backoff = 1200 # maximum time sleeping in seconds before giving up and raising an exception
+pollrate = 600 # how often to poll the RSS feed
 
 import feedparser # rss
 import os # expanding path to support shorthand
@@ -16,7 +17,6 @@ import backoff # exponential backoff
 
 oldfile = os.path.expanduser(oldfile)
 errorfile = os.path.expanduser(errorfile)
-rss = feedparser.parse(rsslink)
 
 def backoff_logger(details):
     # can't print exception directly as it is a function and not a string
@@ -47,7 +47,7 @@ spn_exceptions = (savepagenow.exceptions.TooManyRequests, savepagenow.exceptions
 @backoff.on_exception(backoff.expo,
                       spn_exceptions,
                       max_time=max_backoff,
-                      base=rate, # this always starts with 1s, why??
+                      base=archiverate, # this always starts with 1s, why??
                       on_giveup=exception_handler,
                       on_backoff=backoff_logger)
 
@@ -59,8 +59,7 @@ def archive(link, useragent, auth):
             savepagenow.capture_or_cache(link, user_agent=useragent)
     except savepagenow.exceptions.UnknownError:
         print(f'Archival failed! Archive.org was blocked by Cloudflare.')
-        # TODO: write links to file, not for re-archival but instead to-
-        # -see which domains block archive.org's crawler
+        # TODO: write links to file, not for re-archival but instead to see which domains block archive.org's crawler
 
 def readjson(filepath):
     try:
@@ -73,39 +72,48 @@ def writejson(filepath, listobj):
     with open(filepath, mode='w') as file:
         json.dump(listobj, file)
 
-# there's probably a more direct way of doing this but I don't know it
-incominglinks = list()
-for entry in rss.entries:
-    incominglinks.append(entry.link)
+# implementing periodic updates here as it makes handling exceptions and logging easier
+# this will likely be removed when splitting link collector and archiver
+while True:
 
-oldlinks = readjson(oldfile)
-existinglinks = readjson(errorfile)
+    rss = feedparser.parse(rsslink)
 
-# converting to sets now instead of starting with them as JSON doesn't support sets
-# get new links and add links that had previously failed to archive for any reason
-newlinks = set(incominglinks).difference(set(oldlinks)) | set(existinglinks)
-totalcount = len(newlinks)
-count = 1 # cosmetic count
-if newlinks:
-    print(f'Number of agendas to be archived: {totalcount}')
-else:
-    print('No agendas need to be archived.')
+    # there's probably a more direct way of doing this but I don't know it
+    incominglinks = list()
+    for entry in rss.entries:
+        incominglinks.append(entry.link)
 
-# archive links, writing down any failed ones for next time
-# technically do not need to define a new variable here but I did so to make its function clearer
-# converted to list so that it can be written to file later if need be
-remaininglinks = list(newlinks.copy()) 
-for link in newlinks:
-    print(f'Archiving {link} ({count}/{totalcount})')
-    archive(link, useragent, auth)
-    remaininglinks.remove(link)
-    # archive.org limits anonymous requests to 3 captures / minute
-    # if we're not at the end, rate limit
-    if count != totalcount:
-        print(f'Waiting {rate} seconds before sending next archive request.')
-        sleep(rate)
-    count += 1
+    oldlinks = readjson(oldfile)
+    existinglinks = readjson(errorfile)
 
-# note that this includes all links, including errored ones
-# this also happens to remove any stale links not present in the RSS feed
-writejson(oldfile, incominglinks)
+    # converting to sets now instead of starting with them as JSON doesn't support sets
+    # get new links and add links that had previously failed to archive for any reason
+    newlinks = set(incominglinks).difference(set(oldlinks)) | set(existinglinks)
+    totalcount = len(newlinks)
+    count = 1 # cosmetic count
+    if newlinks:
+        print(f'Number of agendas to be archived: {totalcount}')
+    else:
+        print('No agendas need to be archived.')
+
+    # archive links, writing down any failed ones for next time
+    # technically do not need to define a new variable here but I did so to make its function clearer
+    # converted to list so that it can be written to file later if need be
+    remaininglinks = list(newlinks.copy()) 
+    for link in newlinks:
+        print(f'Archiving {link} ({count}/{totalcount})')
+        archive(link, useragent, auth)
+        remaininglinks.remove(link)
+        # archive.org limits anonymous requests to 3 captures / minute
+        # if we're not at the end, rate limit
+        if count != totalcount:
+            print(f'Waiting {archiverate} seconds before sending next archive request.')
+            sleep(archiverate)
+        count += 1
+
+    # note that this includes all links, including errored ones
+    # this also happens to remove any stale links not present in the RSS feed
+    writejson(oldfile, incominglinks)
+
+    print(f'Waiting {pollrate} seconds before polling RSS feed again.')
+    sleep(pollrate)

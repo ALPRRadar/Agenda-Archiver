@@ -1,7 +1,8 @@
+# these may be added as function inputs so that they can be specified when importing
 oldfile = '/srv/Code/old links.json'
 errorfile = '/srv/Code/errored links.json'
 rsslink = 'https://alprradar.com/calendar/feed/'
-useragent = "ALPR-Radar-Agenda-archiver/7.0" # version numbering scheme may be changed in the future, it's very arbitrary
+useragent = "ALPR-Radar-Agenda-archiver/v10"
 auth = True # credentials can be supplied via environment variables, see savepagenow documentation for more info
 archiverate = 60 # how long to wait between archive requests, in seconds
 max_backoff = 1200 # maximum time sleeping in seconds before giving up and raising an exception
@@ -51,7 +52,7 @@ spn_exceptions = (savepagenow.exceptions.TooManyRequests, savepagenow.exceptions
                       on_giveup=exception_handler,
                       on_backoff=backoff_logger)
 
-def archive(link, useragent, auth):
+def archivelink(link, useragent, auth):
     try:
         if auth:
             savepagenow.capture_or_cache(link, user_agent=useragent, authenticate=True)
@@ -72,17 +73,17 @@ def writejson(filepath, listobj):
     with open(filepath, mode='w') as file:
         json.dump(listobj, file)
 
-# implementing periodic updates here as it makes handling exceptions and logging easier
-# this will likely be removed when splitting link collector and archiver
-while True:
-
-    rss = feedparser.parse(rsslink)
+def getrss(feedlink):
+    rss = feedparser.parse(feedlink)
 
     # there's probably a more direct way of doing this but I don't know it
-    incominglinks = list()
+    links = list()
     for entry in rss.entries:
-        incominglinks.append(entry.link)
+        links.append(entry.link)
+    return links
 
+def archivelinklist(incominglinks):
+    global remaininglinks # needed for exception handler
     oldlinks = readjson(oldfile)
     existinglinks = readjson(errorfile)
 
@@ -102,7 +103,7 @@ while True:
     remaininglinks = list(newlinks.copy()) 
     for link in newlinks:
         print(f'Archiving {link} ({count}/{totalcount})')
-        archive(link, useragent, auth)
+        archivelink(link, useragent, auth)
         remaininglinks.remove(link)
         # archive.org limits anonymous requests to 3 captures / minute
         # if we're not at the end, rate limit
@@ -115,5 +116,12 @@ while True:
     # this also happens to remove any stale links not present in the RSS feed
     writejson(oldfile, incominglinks)
 
-    print(f'Waiting {pollrate} seconds before polling RSS feed again.')
-    sleep(pollrate)
+# simple loop to periodically check for updates
+if __name__ == "__main__":
+    while True:
+        incominglinks = getrss(rsslink)
+
+        archivelinklist(incominglinks)
+
+        print(f'Waiting {pollrate} seconds before polling RSS feed again.')
+        sleep(pollrate)

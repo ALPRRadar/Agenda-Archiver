@@ -28,8 +28,7 @@ def backoff_logger(details):
 def exception_handler(details): # function must accept dict arg even if not used
     # write to file to try again later
     # this fails instead of running all remaining links as it is less likely to be a file-specific problem due to removing http-520s
-    # this does not discriminate by age, this file will have to be emptied of-
-    # -unarchivable links from time to time until I code something to do it automatically
+    # this does not discriminate by age, this file may have to be emptied of unarchivable links from time to time until I code something to do it automatically
     writejson(errorfile, remaininglinks)
 
     # this could probably be put in a try-finally block encompassing the whole script instead of duplicated here
@@ -38,8 +37,7 @@ def exception_handler(details): # function must accept dict arg even if not used
     # exception will be raised after this function finishes
 
 # this does not include UnknownError as that is caught separately
-# this is definitely an inefficient way to do this but `savepagenow.exceptions`-
-# -cannot be directly used as a tuple of exceptions in backoff like `Exception` can
+# this is definitely an inefficient way to do this but `savepagenow.exceptions` cannot be directly used as a tuple of exceptions in backoff like `Exception` can
 spn_exceptions = (savepagenow.exceptions.TooManyRequests,     savepagenow.exceptions.BadGateway,
                   savepagenow.exceptions.BlockedByRobots,     savepagenow.exceptions.CachedPage,
                   savepagenow.exceptions.Forbidden,           savepagenow.exceptions.Unauthorized,

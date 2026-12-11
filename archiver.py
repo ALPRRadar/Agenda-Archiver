@@ -2,7 +2,7 @@
 oldfile = '/srv/Code/old links.json'
 errorfile = '/srv/Code/errored links.json'
 rsslink = 'https://alprradar.com/calendar/feed/'
-useragent = "ALPR-Radar-Agenda-archiver/v10"
+useragent = "ALPR-Radar-Agenda-archiver/v11"
 auth = True # credentials can be supplied via environment variables, see savepagenow documentation for more info
 archiverate = 60 # how long to wait between archive requests, in seconds
 max_backoff = 1200 # maximum time sleeping in seconds before giving up and raising an exception
@@ -15,6 +15,7 @@ from time import sleep
 import savepagenow, savepagenow.exceptions # archival
 # I use python-backoff, but the original should also work
 import backoff # exponential backoff
+import requests.exceptions # savepagenow occasionally raises some of these
 
 oldfile = os.path.expanduser(oldfile)
 errorfile = os.path.expanduser(errorfile)
@@ -39,10 +40,10 @@ def exception_handler(details): # function must accept dict arg even if not used
 # this does not include UnknownError as that is caught separately
 # this is definitely an inefficient way to do this but `savepagenow.exceptions`-
 # -cannot be directly used as a tuple of exceptions in backoff like `Exception` can
-spn_exceptions = (savepagenow.exceptions.TooManyRequests, savepagenow.exceptions.BadGateway,
-                  savepagenow.exceptions.BlockedByRobots, savepagenow.exceptions.CachedPage,
-                  savepagenow.exceptions.Forbidden,       savepagenow.exceptions.Unauthorized,
-                  savepagenow.exceptions.WaybackRuntimeError)
+spn_exceptions = (savepagenow.exceptions.TooManyRequests,     savepagenow.exceptions.BadGateway,
+                  savepagenow.exceptions.BlockedByRobots,     savepagenow.exceptions.CachedPage,
+                  savepagenow.exceptions.Forbidden,           savepagenow.exceptions.Unauthorized,
+                  savepagenow.exceptions.WaybackRuntimeError, requests.exceptions.ReadTimeout)
 
 # archive.org does not give a Retry-After header for TooManyRequests so I just use backoff
 @backoff.on_exception(backoff.expo,

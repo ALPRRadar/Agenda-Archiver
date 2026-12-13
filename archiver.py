@@ -63,13 +63,14 @@ spn_exceptions = (savepagenow.exceptions.BadGateway,
                       on_giveup=exception_handler,
                       on_backoff=backoff_logger)
 
+# commented out for now until I find a better solution
 # separate handler for TooManyRequests
-@backoff.on_exception(backoff.expo,
-                      savepagenow.exceptions.TooManyRequests,
-                      max_time=max_backoff,
-                      base=tmr_increment * 2, # 2x-ed as this will actually be the second backoff, see tmr_handler function
-                      on_giveup=exception_handler,
-                      on_backoff=tmr_handler)
+#@backoff.on_exception(backoff.expo,
+#                      savepagenow.exceptions.TooManyRequests,
+#                      max_time=max_backoff,
+#                      base=tmr_increment * 2, # 2x-ed as this will actually be the second backoff, see tmr_handler function
+#                      on_giveup=exception_handler,
+#                      on_backoff=tmr_handler)
 
 def archivelink(link, useragent, auth):
     try:
